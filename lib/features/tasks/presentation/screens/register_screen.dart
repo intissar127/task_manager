@@ -1,6 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:my_first_app/features/tasks/application/providers/auth_provider.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -12,7 +16,8 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
-
+  File? imageFile;
+  String? imageUrl;
   bool isLoading = false;
   bool obscurePassword = true;
 
@@ -23,23 +28,47 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
+  Future<void> pickImage() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+    setState(() {
+      imageFile = File(picked.path);
+    });
+  }
+
+  Future<String> uploadImage(File file, dynamic FirebaseStorage) async {
+    final ref = FirebaseStorage.instance.ref().child(
+      "profile_images/${DateTime.now().millisecondsSinceEpoch}.jpg",
+    );
+
+    await ref.putFile(file);
+
+    return await ref.getDownloadURL();
+  }
+
   Future<void> register() async {
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
-    if (email.isEmpty || password.isEmpty) return;
+    final repo = ref.read(authRepositoryProvider);
 
     setState(() => isLoading = true);
 
     try {
-      final repo = ref.read(authRepositoryProvider);
       await repo.signUp(email, password);
-    } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+
+      if (imageFile != null) {
+        final url = await uploadImage(imageFile!);
+
+        // store URL in user profile (Firestore recommended)
+        await FirebaseFirestore.instance.collection("users").doc(email).set({
+          "email": email,
+          "photoUrl": url,
+        });
+      }
     } finally {
-      if (mounted) setState(() => isLoading = false);
+      setState(() => isLoading = false);
     }
   }
 

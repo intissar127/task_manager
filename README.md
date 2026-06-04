@@ -1,16 +1,25 @@
 # my_first_app
 
-A new Flutter project.
+# Task Manager
 
-## Getting Started
+Flutter Task Manager built with:
 
-This project is a starting point for a Flutter application.
+- Flutter
+- Riverpod
+- Firebase Auth
+- Cloud Firestore
+- Clean Architecture
 
-A few resources to get you started if this is your first Flutter project:
+## Features
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+- Authentication
+- Task CRUD
+- Filters
+- Profile management
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Architecture
+
+Presentation
+Application
+Domain
+Data
