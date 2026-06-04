@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "933783810454",
+    "project_id": "todo-app-9344b",
+    "storage_bucket": "todo-app-9344b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:933783810454:android:b6113922a7c39332676db7",
+        "android_client_info": {
+          "package_name": "com.example.my_first_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALy76aFKc4rjlL7dzZhN2LVHKUZQGKLx8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
