@@ -1,28 +1,25 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:my_first_app/main.dart';
 
 void main() {
   testWidgets('Add task test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(MyApp());
+    // 1. Wrap app with ProviderScope (IMPORTANT pour Riverpod)
+    await tester.pumpWidget(const ProviderScope(child: App()));
 
-    // Verify that our counter starts at 0.
+    // 2. attendre build complet
+    await tester.pumpAndSettle();
+
+    // 3. entrer texte dans le TextField
     await tester.enterText(find.byType(TextField), "Test task");
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.text("Add Task"));
-    await tester.pump();
+    // 4. cliquer sur bouton Add Task
+    await tester.tap(find.text("Add"));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
+    // 5. vérifier que la tâche existe dans UI
     expect(find.text('Test task'), findsOneWidget);
   });
 }

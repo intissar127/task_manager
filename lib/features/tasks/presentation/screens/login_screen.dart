@@ -37,7 +37,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
             ElevatedButton(
               onPressed: () async {
-                await auth.login(email.text, password.text);
+                try {
+                  await auth.signIn(email.text.trim(), password.text.trim());
+                } catch (e) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(e.toString())));
+                }
               },
               child: const Text("Login"),
             ),

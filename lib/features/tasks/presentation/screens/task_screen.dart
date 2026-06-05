@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:my_first_app/features/tasks/application/providers/auth_provider.dart';
 
 import '../../application/providers/task_providers.dart';
 import '../../domain/models/Task.dart';
@@ -36,7 +37,15 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
           "Task Manager",
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600),
         ),
-        centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout_outlined, color: Colors.black54),
+            onPressed: () {
+              ref.read(taskRepositoryProvider);
+              ref.read(authRepositoryProvider).signOut();
+            },
+          ),
+        ],
       ),
 
       body: tasksAsync.when(

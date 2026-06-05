@@ -1,36 +1,49 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AuthRepository {
   final FirebaseAuth _auth;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   AuthRepository(this._auth);
+
   Stream<User?> get authStateChanges => _auth.authStateChanges();
-  Future<void> signIn(String email, String password) async {
-    try {
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
-    } catch (e) {
-      throw Exception("Failed to sign in: $e");
+
+  // ✅ LOGIN
+  Future<UserCredential> signIn(String email, String password) async {
+    return await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+  }
+
+  // ✅ CORE REGISTER & PROFILE DOCUMENT CREATION
+  Future<void> signUpWithProfile({
+    required String email,
+    required String password,
+    required String? base64Photo,
+  }) async {
+    // 1. Initial Authentication Record Setup
+    final UserCredential credential = await _auth
+        .createUserWithEmailAndPassword(email: email, password: password);
+
+    final User? user = credential.user;
+
+    if (user != null) {
+      // 2. Document creation via .set() directly inside the data repository layer
+      await _db.collection("users").doc(user.uid).set({
+        "email": email,
+        "photoUrl": base64Photo,
+        "createdAt": FieldValue.serverTimestamp(),
+      });
+
+      // 3. Force immediate log-out to block the automatic application routing stream
+      await signOut();
     }
   }
 
+  // ✅ LOGOUT
   Future<void> signOut() async {
-    try {
-      await _auth.signOut();
-    } catch (e) {
-      throw Exception("Failed to sign out: $e");
-    }
+    await _auth.signOut();
   }
-
-  Future<void> signUp(String email, String password) async {
-    try {
-      await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-    } catch (e) {
-      throw Exception("Failed to sign up: $e");
-    }
-  }
-
-  Future<void> login(String text, String text2) async {}
 }
