@@ -1,16 +1,23 @@
+import 'dart:convert';
+
 import 'package:my_first_app/features/tasks/data/datasources/TaskDataSource.dart';
 import 'package:my_first_app/features/tasks/domain/models/Task.dart';
 
 class TaskRepository {
   final TaskDataSource dataSource;
   TaskRepository(this.dataSource);
-  Stream<List<Task>> getTasks() {
+  Stream<List<Task>> getTasks(String userId) {
     return dataSource.getTasks().map((snapshot) {
       return snapshot.docs
           .map(
-            (doc) =>
-                Task(id: doc.id, title: doc['title'], isDone: doc['isDone']),
+            (doc) => Task(
+              id: doc.id,
+              title: doc['title'],
+              isDone: doc['isDone'],
+              userId: doc['userId'],
+            ),
           )
+          .where((element) => element.userId == userId)
           .toList();
     });
   }

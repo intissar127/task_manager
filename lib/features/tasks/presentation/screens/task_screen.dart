@@ -23,13 +23,17 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 1. DÉCLARATION DES VARIABLES EN PREMIER
+    final currentUser = ref.watch(firebaseAuthProvider).currentUser;
+    final userId = currentUser?.uid ?? '';
+
+    // 2. UTILISATION DES PROVIDERS (Pas besoin d'argument ici car géré dans le provider)
     final tasksAsync = ref.watch(tasksProvider);
     final repo = ref.read(taskRepositoryProvider);
     final filter = ref.watch(filterProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7FB),
-
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
@@ -41,17 +45,14 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
           IconButton(
             icon: const Icon(Icons.logout_outlined, color: Colors.black54),
             onPressed: () {
-              ref.read(taskRepositoryProvider);
               ref.read(authRepositoryProvider).signOut();
             },
           ),
         ],
       ),
-
       body: tasksAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text("Error: $e")),
-
         data: (tasks) {
           final total = tasks.length;
           final done = tasks.where((t) => t.isDone).length;
@@ -96,11 +97,13 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                         onPressed: () {
                           if (controller.text.trim().isEmpty) return;
 
+                          // Plus d'erreur ici, on utilise la variable "userId" validée en haut !
                           repo.addTask(
                             Task(
                               id: DateTime.now().millisecondsSinceEpoch
                                   .toString(),
                               title: controller.text.trim(),
+                              userId: userId,
                             ),
                           );
 
@@ -163,7 +166,6 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                             repo.toggleTask(task.id, task.isDone);
                           },
                         ),
-
                         title: Text(
                           task.title,
                           style: TextStyle(
@@ -173,7 +175,6 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                                 : null,
                           ),
                         ),
-
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () {

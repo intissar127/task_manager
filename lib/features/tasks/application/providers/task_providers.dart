@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:my_first_app/features/tasks/application/providers/auth_provider.dart';
 import 'package:my_first_app/features/tasks/data/datasources/TaskDataSource.dart';
 import 'package:my_first_app/features/tasks/data/repositories/TaskRepository.dart';
 import 'package:my_first_app/features/tasks/domain/models/Task.dart';
@@ -20,7 +21,9 @@ final taskRepositoryProvider = Provider<TaskRepository>((ref) {
 /// Stream tasks
 final tasksProvider = StreamProvider<List<Task>>((ref) {
   final repo = ref.watch(taskRepositoryProvider);
-  return repo.getTasks();
+  final currentUser = ref.watch(firebaseAuthProvider).currentUser;
+  final userId = currentUser?.uid ?? '';
+  return repo.getTasks(userId);
 });
 
 /// FILTER STATE

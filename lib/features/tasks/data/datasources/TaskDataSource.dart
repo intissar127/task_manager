@@ -3,14 +3,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class TaskDataSource {
   final FirebaseFirestore firestore;
   TaskDataSource(this.firestore);
-  Stream<QuerySnapshot> getTasks() {
-    return firestore.collection('tasks').snapshots();
+  Stream<QuerySnapshot> getTasks(String userId) {
+    return firestore
+        .collection('tasks')
+        .where('userId', isEqualTo: userId)
+        .snapshots();
   }
 
   Future<void> addTask(Map<String, dynamic> task) {
     return firestore.collection('tasks').add({
       'title': task['title'],
       'isDone': task['isDone'],
+      'userId': task['userId'],
     });
   }
 
