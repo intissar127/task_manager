@@ -14,11 +14,42 @@ class TaskScreen extends ConsumerStatefulWidget {
 
 class _TaskScreenState extends ConsumerState<TaskScreen> {
   final TextEditingController controller = TextEditingController();
-
+  DateTime? _selectedDateTime;
   @override
   void dispose() {
     controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDateTime() async {
+    // 1. Sélection de la date (Année, Mois, Jour)
+    final DateTime? pickedDate = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+
+    if (pickedDate == null) return; // L'utilisateur a annulé
+
+    // 2. Sélection de l'heure (Heures, Minutes)
+    final TimeOfDay? pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+
+    if (pickedTime == null) return; // L'utilisateur a annulé
+
+    // 3. Combinaison parfaite des deux sélections
+    setState(() {
+      _selectedDateTime = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        pickedTime.hour,
+        pickedTime.minute,
+      );
+    });
   }
 
   @override
@@ -86,6 +117,17 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      IconButton(
+                        icon: Icon(
+                          Icons.calendar_month,
+                          color: _selectedDateTime != null
+                              ? Colors.green
+                              : Colors.black54,
+                        ),
+                        onPressed: _pickDateTime,
+                      ),
+                      const SizedBox(width: 8),
+
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.black,
@@ -104,6 +146,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                                   .toString(),
                               title: controller.text.trim(),
                               userId: userId,
+                              dueDate: _selectedDateTime,
                             ),
                           );
 
@@ -175,6 +218,40 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                                 : null,
                           ),
                         ),
+                        subtitle: task.dueDate != null
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.access_time,
+                                      size: 14,
+                                      color: task.isDone
+                                          ? Colors.grey
+                                          : Colors.blueGrey,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      // Format simple : JJ/MM/AAAA à HH:mm
+                                      "${task.dueDate!.day.toString().padLeft(2, '0')}/"
+                                      "${task.dueDate!.month.toString().padLeft(2, '0')}/"
+                                      "${task.dueDate!.year} à "
+                                      "${task.dueDate!.hour.toString().padLeft(2, '0')}:"
+                                      "${task.dueDate!.minute.toString().padLeft(2, '0')}",
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: task.isDone
+                                            ? Colors.grey
+                                            : Colors.black54,
+                                        decoration: task.isDone
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : null,
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () {

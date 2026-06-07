@@ -1,8 +1,10 @@
+// ==================== TASK DATA SOURCE ====================
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class TaskDataSource {
   final FirebaseFirestore firestore;
   TaskDataSource(this.firestore);
+
   Stream<QuerySnapshot> getTasks(String userId) {
     return firestore
         .collection('tasks')
@@ -11,11 +13,8 @@ class TaskDataSource {
   }
 
   Future<void> addTask(Map<String, dynamic> task) {
-    return firestore.collection('tasks').add({
-      'title': task['title'],
-      'isDone': task['isDone'],
-      'userId': task['userId'],
-    });
+    // 🔥 On passe directement la Map entière (qui inclut 'id', 'title', 'isDone', 'userId' et 'dueDate')
+    return firestore.collection('tasks').add(task);
   }
 
   Future<void> deleteTask(String id) {
