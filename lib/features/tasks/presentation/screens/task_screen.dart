@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fl_chart/fl_chart.dart'; // 🔥 INDISPENSABLE pour utiliser PieChart
 import 'package:my_first_app/features/tasks/application/providers/auth_provider.dart';
+import 'package:my_first_app/features/tasks/services/notification_service.dart';
 
 import '../../application/providers/task_providers.dart';
 import '../../domain/models/Task.dart';
@@ -15,6 +17,7 @@ class TaskScreen extends ConsumerStatefulWidget {
 class _TaskScreenState extends ConsumerState<TaskScreen> {
   final TextEditingController controller = TextEditingController();
   DateTime? _selectedDateTime;
+
   @override
   void dispose() {
     controller.dispose();
@@ -22,7 +25,6 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
   }
 
   Future<void> _pickDateTime() async {
-    // 1. Sélection de la date (Année, Mois, Jour)
     final DateTime? pickedDate = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
@@ -30,17 +32,15 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
 
-    if (pickedDate == null) return; // L'utilisateur a annulé
+    if (pickedDate == null) return;
 
-    // 2. Sélection de l'heure (Heures, Minutes)
     final TimeOfDay? pickedTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.now(),
     );
 
-    if (pickedTime == null) return; // L'utilisateur a annulé
+    if (pickedTime == null) return;
 
-    // 3. Combinaison parfaite des deux sélections
     setState(() {
       _selectedDateTime = DateTime(
         pickedDate.year,
@@ -54,11 +54,9 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 1. DÉCLARATION DES VARIABLES EN PREMIER
     final currentUser = ref.watch(firebaseAuthProvider).currentUser;
     final userId = currentUser?.uid ?? '';
 
-    // 2. UTILISATION DES PROVIDERS (Pas besoin d'argument ici car géré dans le provider)
     final tasksAsync = ref.watch(tasksProvider);
     final repo = ref.read(taskRepositoryProvider);
     final filter = ref.watch(filterProvider);
@@ -99,7 +97,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
             children: [
               const SizedBox(height: 12),
 
-              // ---------------- INPUT CARD ----------------
+              // ---------------- 1. INPUT CARD ----------------
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Container(
@@ -127,7 +125,6 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                         onPressed: _pickDateTime,
                       ),
                       const SizedBox(width: 8),
-
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.black,
@@ -136,21 +133,47 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           if (controller.text.trim().isEmpty) return;
 
-                          // Plus d'erreur ici, on utilise la variable "userId" validée en haut !
-                          repo.addTask(
-                            Task(
-                              id: DateTime.now().millisecondsSinceEpoch
-                                  .toString(),
-                              title: controller.text.trim(),
-                              userId: userId,
-                              dueDate: _selectedDateTime,
-                            ),
-                          );
+                          final String taskTitle = controller.text.trim();
+                          final DateTime? dateToSchedule = _selectedDateTime;
+                          final int taskId =
+                              DateTime.now().millisecondsSinceEpoch;
 
-                          controller.clear();
+                          try {
+                            await repo.addTask(
+                              Task(
+                                id: taskId.toString(),
+                                title: taskTitle,
+                                userId: userId,
+                                dueDate: dateToSchedule,
+                              ),
+                            );
+
+                            if (dateToSchedule != null) {
+                              await NotificationService.scheduleNotification(
+                                id: taskId % 100000,
+                                title: 'Rappel de tâche',
+                                body: taskTitle,
+                                scheduledDate: dateToSchedule,
+                              );
+                            }
+                          } catch (e) {
+                            print("❌ Erreur: $e");
+                            // optionnel : affiche un snackbar
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text("Erreur: $e")),
+                              );
+                            }
+                          } finally {
+                            // ✅ finally s'exécute TOUJOURS — même si une exception est levée
+                            controller.clear();
+                            setState(() {
+                              _selectedDateTime = null;
+                            });
+                          }
                         },
                         child: const Text("Add"),
                       ),
@@ -161,13 +184,21 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
               const SizedBox(height: 12),
 
-              // ---------------- STATS ----------------
+              // ---------------- 2. GRAPHIC PIE CHART ----------------
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _buildPieChart(active, done), // 🔥 Placé juste ici
+              ),
+
+              const SizedBox(height: 12),
+
+              // ---------------- 3. STATS CARDS (CONSERVÉES !) ----------------
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _statCard("Total", total, Colors.black),
+                    _statCard("Total", total, Colors.black87),
                     _statCard("Active", active, Colors.orange),
                     _statCard("Done", done, Colors.green),
                   ],
@@ -176,7 +207,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
               const SizedBox(height: 12),
 
-              // ---------------- FILTERS ----------------
+              // ---------------- 4. FILTERS ----------------
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -191,7 +222,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
               const SizedBox(height: 10),
 
-              // ---------------- LIST ----------------
+              // ---------------- 5. LIST ----------------
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(12),
@@ -232,7 +263,6 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      // Format simple : JJ/MM/AAAA à HH:mm
                                       "${task.dueDate!.day.toString().padLeft(2, '0')}/"
                                       "${task.dueDate!.month.toString().padLeft(2, '0')}/"
                                       "${task.dueDate!.year} à "
@@ -272,24 +302,143 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
   // ---------------- UI HELPERS ----------------
 
-  Widget _statCard(String label, int value, Color color) {
+  // 🟢 Méthode du PieChart insérée proprement dans la structure de la classe
+  Widget _buildPieChart(int activeCount, int doneCount) {
+    final int total = activeCount + doneCount;
+    print(
+      "📊 Construction du PieChart avec $activeCount actifs, $doneCount faits (total: $total)",
+    );
+
+    if (total == 0) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: _cardDecoration(),
+        child: const Center(
+          child: Text(
+            "No tasks available to show statistics",
+            style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
+          ),
+        ),
+      );
+    }
+
+    final double activePercentage = (activeCount / total) * 100;
+    final double donePercentage = (doneCount / total) * 100;
+
     return Container(
-      width: 110,
-      padding: const EdgeInsets.all(12),
+      height:
+          140, // 💡 Réduit légèrement à 140 pour un rendu combiné super élégant !
+      padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(),
-      child: Column(
+      child: Row(
         children: [
-          Text(
-            "$value",
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: color,
+          Expanded(
+            flex: 2,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 4,
+                centerSpaceRadius:
+                    25, // Un peu plus compact pour s'aligner avec les cartes
+                sections: [
+                  PieChartSectionData(
+                    showTitle: activeCount > 0,
+                    color: Colors.orange,
+                    value: activeCount > 0 ? activeCount.toDouble() : 0.01,
+                    title: '${activePercentage.toStringAsFixed(0)}%',
+                    radius: 30,
+                    titleStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  PieChartSectionData(
+                    showTitle: doneCount > 0,
+                    color: Colors.green,
+                    value: doneCount > 0 ? doneCount.toDouble() : 0.01,
+                    title: '${donePercentage.toStringAsFixed(0)}%',
+                    radius: 30,
+                    titleStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(color: Colors.grey)),
+          const SizedBox(width: 16),
+          Expanded(
+            flex: 2,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildLegendItem(Colors.orange, "Active", activeCount),
+                const SizedBox(height: 8),
+                _buildLegendItem(Colors.green, "Done", doneCount),
+                const SizedBox(height: 8),
+                Text(
+                  "Total: $total",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLegendItem(Color color, String title, int count) {
+    return Row(
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          "$title ($count)",
+          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+        ),
+      ],
+    );
+  }
+
+  Widget _statCard(String label, int value, Color color) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: _cardDecoration(),
+        child: Column(
+          children: [
+            Text(
+              "$value",
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
