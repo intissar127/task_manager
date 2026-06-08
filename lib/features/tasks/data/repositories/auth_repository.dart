@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:my_first_app/features/tasks/services/secure_storage_service.dart';
 
 class AuthRepository {
   final FirebaseAuth _auth;
@@ -11,10 +12,15 @@ class AuthRepository {
 
   // ✅ LOGIN
   Future<UserCredential> signIn(String email, String password) async {
-    return await _auth.signInWithEmailAndPassword(
+    final credential = await _auth.signInWithEmailAndPassword(
       email: email,
       password: password,
     );
+    await SecureStorageService.saveUserSession(
+      userId: credential.user!.uid,
+      email: email,
+    );
+    return credential;
   }
 
   // ✅ CORE REGISTER & PROFILE DOCUMENT CREATION
@@ -45,5 +51,6 @@ class AuthRepository {
   // ✅ LOGOUT
   Future<void> signOut() async {
     await _auth.signOut();
+    await SecureStorageService.clearUserSession();
   }
 }

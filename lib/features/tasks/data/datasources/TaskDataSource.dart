@@ -4,12 +4,30 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class TaskDataSource {
   final FirebaseFirestore firestore;
   TaskDataSource(this.firestore);
+  static const int pageSize = 20;
 
   Stream<QuerySnapshot> getTasks(String userId) {
     return firestore
         .collection('tasks')
         .where('userId', isEqualTo: userId)
         .snapshots();
+  }
+
+  // ✅ Pagination — Future (pas Stream)
+  Future<QuerySnapshot> getTasksPage(
+    String userId, {
+    DocumentSnapshot? lastDocument,
+  }) {
+    Query query = firestore
+        .collection('tasks')
+        .where('userId', isEqualTo: userId)
+        .limit(TaskDataSource.pageSize);
+
+    if (lastDocument != null) {
+      query = query.startAfterDocument(lastDocument);
+    }
+
+    return query.get();
   }
 
   Future<void> addTask(Map<String, dynamic> task) {

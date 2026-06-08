@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fl_chart/fl_chart.dart'; // 🔥 INDISPENSABLE pour utiliser PieChart
+import 'package:fl_chart/fl_chart.dart';
 import 'package:my_first_app/features/tasks/application/providers/auth_provider.dart';
 import 'package:my_first_app/features/tasks/services/notification_service.dart';
-
 import '../../application/providers/task_providers.dart';
 import '../../domain/models/Task.dart';
 
@@ -16,10 +15,24 @@ class TaskScreen extends ConsumerStatefulWidget {
 
 class _TaskScreenState extends ConsumerState<TaskScreen> {
   final TextEditingController controller = TextEditingController();
+  final ScrollController _scrollController = ScrollController(); // ✅
   DateTime? _selectedDateTime;
 
   @override
+  void initState() {
+    super.initState();
+    // ✅ Détecte quand on approche du bas de la liste
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >=
+          _scrollController.position.maxScrollExtent - 200) {
+        ref.read(tasksNotifierProvider.notifier).loadMore();
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _scrollController.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -31,14 +44,12 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
-
     if (pickedDate == null) return;
 
     final TimeOfDay? pickedTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.now(),
     );
-
     if (pickedTime == null) return;
 
     setState(() {
@@ -57,7 +68,8 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
     final currentUser = ref.watch(firebaseAuthProvider).currentUser;
     final userId = currentUser?.uid ?? '';
 
-    final tasksAsync = ref.watch(tasksProvider);
+    // ✅ Utilise tasksNotifierProvider pour la pagination
+    final tasksAsync = ref.watch(tasksNotifierProvider);
     final repo = ref.read(taskRepositoryProvider);
     final filter = ref.watch(filterProvider);
 
@@ -73,9 +85,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout_outlined, color: Colors.black54),
-            onPressed: () {
-              ref.read(authRepositoryProvider).signOut();
-            },
+            onPressed: () => ref.read(authRepositoryProvider).signOut(),
           ),
         ],
       ),
@@ -97,7 +107,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
             children: [
               const SizedBox(height: 12),
 
-              // ---------------- 1. INPUT CARD ----------------
+              // INPUT CARD
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Container(
@@ -114,7 +124,6 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
                       IconButton(
                         icon: Icon(
                           Icons.calendar_month,
@@ -124,7 +133,6 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                         ),
                         onPressed: _pickDateTime,
                       ),
-                      const SizedBox(width: 8),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.black,
@@ -159,20 +167,20 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                                 scheduledDate: dateToSchedule,
                               );
                             }
+
+                            // ✅ Recharge après ajout
+                            ref
+                                .read(tasksNotifierProvider.notifier)
+                                .loadFirstPage();
                           } catch (e) {
-                            print("❌ Erreur: $e");
-                            // optionnel : affiche un snackbar
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text("Erreur: $e")),
                               );
                             }
                           } finally {
-                            // ✅ finally s'exécute TOUJOURS — même si une exception est levée
                             controller.clear();
-                            setState(() {
-                              _selectedDateTime = null;
-                            });
+                            setState(() => _selectedDateTime = null);
                           }
                         },
                         child: const Text("Add"),
@@ -184,15 +192,15 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
               const SizedBox(height: 12),
 
-              // ---------------- 2. GRAPHIC PIE CHART ----------------
+              // PIE CHART
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _buildPieChart(active, done), // 🔥 Placé juste ici
+                child: _buildPieChart(active, done),
               ),
 
               const SizedBox(height: 12),
 
-              // ---------------- 3. STATS CARDS (CONSERVÉES !) ----------------
+              // STATS
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -207,7 +215,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
               const SizedBox(height: 12),
 
-              // ---------------- 4. FILTERS ----------------
+              // FILTERS
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -222,23 +230,43 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
               const SizedBox(height: 10),
 
-              // ---------------- 5. LIST ----------------
+              // LIST avec pagination
               Expanded(
                 child: ListView.builder(
+                  controller: _scrollController, // ✅
                   padding: const EdgeInsets.all(12),
-                  itemCount: filtered.length,
+                  itemCount: filtered.length + 1, // ✅ +1 pour l'indicateur
                   itemBuilder: (context, index) {
-                    final task = filtered[index];
+                    // ✅ Dernier item = indicateur de chargement
+                    if (index == filtered.length) {
+                      final notifier = ref.read(tasksNotifierProvider.notifier);
+                      return notifier.hasMore
+                          ? const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(16),
+                                child: CircularProgressIndicator(),
+                              ),
+                            )
+                          : const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Text(
+                                  "Toutes les tâches sont chargées",
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              ),
+                            );
+                    }
 
+                    final task = filtered[index];
                     return Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       decoration: _cardDecoration(),
                       child: ListTile(
                         leading: Checkbox(
                           value: task.isDone,
-                          onChanged: (_) {
-                            repo.toggleTask(task.id, task.isDone);
-                          },
+                          onChanged: (_) =>
+                              repo.toggleTask(task.id, task.isDone),
                         ),
                         title: Text(
                           task.title,
@@ -284,8 +312,12 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                             : null,
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
-                          onPressed: () {
-                            repo.deleteTask(task.id);
+                          onPressed: () async {
+                            await repo.deleteTask(task.id);
+                            // ✅ Recharge après suppression
+                            ref
+                                .read(tasksNotifierProvider.notifier)
+                                .loadFirstPage();
                           },
                         ),
                       ),
@@ -300,15 +332,9 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
     );
   }
 
-  // ---------------- UI HELPERS ----------------
-
-  // 🟢 Méthode du PieChart insérée proprement dans la structure de la classe
+  // UI HELPERS — inchangés
   Widget _buildPieChart(int activeCount, int doneCount) {
     final int total = activeCount + doneCount;
-    print(
-      "📊 Construction du PieChart avec $activeCount actifs, $doneCount faits (total: $total)",
-    );
-
     if (total == 0) {
       return Container(
         width: double.infinity,
@@ -316,8 +342,8 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
         decoration: _cardDecoration(),
         child: const Center(
           child: Text(
-            "No tasks available to show statistics",
-            style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
+            "No tasks available",
+            style: TextStyle(color: Colors.grey),
           ),
         ),
       );
@@ -327,8 +353,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
     final double donePercentage = (doneCount / total) * 100;
 
     return Container(
-      height:
-          140, // 💡 Réduit légèrement à 140 pour un rendu combiné super élégant !
+      height: 140,
       padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(),
       child: Row(
@@ -338,8 +363,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
             child: PieChart(
               PieChartData(
                 sectionsSpace: 4,
-                centerSpaceRadius:
-                    25, // Un peu plus compact pour s'aligner avec les cartes
+                centerSpaceRadius: 25,
                 sections: [
                   PieChartSectionData(
                     showTitle: activeCount > 0,
@@ -445,11 +469,8 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
   Widget _filterChip(String label, String value, String current) {
     final selected = value == current;
-
     return GestureDetector(
-      onTap: () {
-        ref.read(filterProvider.notifier).state = value;
-      },
+      onTap: () => ref.read(filterProvider.notifier).state = value,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
